@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haiti internal displacement tracker</title>
+<meta name="description" content="Where internally displaced people in Haiti fled from and where they live now, by department and commune. Data: IOM DTM.">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+:root{--color-bg:#f7f7f7;--color-panel:#ffffff;--color-fg:#14213d;--color-fg-muted:#5f6676;--color-border-line:#e6e5e5;--color-ok:#1d7a4c;--color-warn:#8a5a00;--color-bad:#b3261e;--cds-chart-grid:color-mix(in srgb, #e6e5e5 70%, transparent);--cds-chart-axis:#e6e5e5;--cds-chart-reference:#5f6676;--cds-chart-muted:color-mix(in srgb, #5f6676 45%, #ffffff);--cds-text-secondary:#5f6676;--cds-surface-popover:#ffffff;--cds-border:#e6e5e5;--c0:#02286d;--c1:#00b7cc;--c2:#e07a3f;--c3:#7a5ea8;--c4:#2e8b57;--c5:#b48103;--c6:#c0507a;--c7:#5f6b73;
+--font-anthropic-sans:'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;--font-anthropic-serif:'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+--cds-font-size-caption:13px;--cds-font-size-body:15px;--cds-font-size-heading:18px;--cds-font-size-title:34px;--cds-font-weight-medium:500;
+--cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:16px;--cds-gap-lg:24px;--cds-gap-xl:32px;
+--cds-pad-xs:4px;--cds-pad-sm:8px;--cds-pad-md:12px;--cds-pad-lg:20px;--cds-pad-xl:28px;--cds-radius:24px;
+--cds-shadow-popover:0 6px 24px rgba(0,0,0,.12)}
+@media (prefers-color-scheme: dark){:root{--color-bg:#0a1222;--color-panel:#121c31;--color-fg:#eef2f8;--color-fg-muted:#97a1b3;--color-border-line:#26324a;--color-ok:#3ccf7a;--color-warn:#e0a43a;--color-bad:#f08a80;--cds-chart-grid:color-mix(in srgb, #26324a 70%, transparent);--cds-chart-axis:#26324a;--cds-chart-reference:#97a1b3;--cds-chart-muted:color-mix(in srgb, #97a1b3 45%, #121c31);--cds-text-secondary:#97a1b3;--cds-surface-popover:#121c31;--cds-border:#26324a;--c0:#6f9be8;--c1:#33d0e0;--c2:#f0965f;--c3:#a68ae0;--c4:#5cc08a;--c5:#e0b44a;--c6:#e07aa0;--c7:#9aa6b0;--cds-shadow-popover:0 6px 24px rgba(0,0,0,.5)}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(--font-anthropic-sans);font-size:var(--cds-font-size-body)}
+#dash-root{max-width:1200px;margin:0 auto;padding:24px 20px 48px}
+.dash-select{appearance:none;-webkit-appearance:none;font:inherit;font-size:var(--cds-font-size-body);color:var(--color-fg);background-color:var(--color-panel);border:1px solid var(--color-border-line);border-radius:999px;padding:8px 36px 8px 14px;min-width:200px;cursor:pointer;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.dash-select:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.hm-footer{margin-top:var(--cds-gap-lg);padding-top:var(--cds-gap-md);border-top:1px solid var(--color-border-line);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);line-height:1.6}
+.hm-footer a{color:inherit}
+</style>
+<style>
+.hm{display:flex;flex-direction:column;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.hm-hero{border-radius:var(--cds-radius);padding:calc(var(--cds-pad-xl) * 1.6) var(--cds-pad-xl);color:var(--color-bg);background:var(--color-fg)}
+.hm-hero .hm-eyebrow{background:color-mix(in srgb, var(--color-bg) 18%, transparent);color:inherit}
+.hm-title{font-family:var(--font-anthropic-serif);font-weight:600;font-size:calc(var(--cds-font-size-title) * 1.25);letter-spacing:-0.02em;margin:var(--cds-gap-md) 0 0;line-height:1.1;max-width:22ch;color:inherit}
+.hm-lede{margin:var(--cds-gap-md) 0 0;max-width:62ch;line-height:1.6;font-size:calc(var(--cds-font-size-body) * 1.1);opacity:.92}
+.hm-lede b{font-weight:600;font-variant-numeric:tabular-nums}
+.hm-eyebrow{display:inline-block;padding:3px 12px;border-radius:999px;font-size:var(--cds-font-size-caption);font-weight:var(--cds-font-weight-medium);letter-spacing:.02em;color:var(--color-fg);background:var(--color-panel)}
+.hm-controls{display:flex;flex-wrap:wrap;gap:var(--cds-gap-md) var(--cds-gap-lg);align-items:flex-end;background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-md) var(--cds-pad-lg)}
+.hm-controls label{display:flex;flex-direction:column;gap:var(--cds-gap-xs);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.hm-controls label.hm-check{flex-direction:row;align-items:center;gap:var(--cds-gap-xs);font-size:var(--cds-font-size-body);color:var(--color-fg);padding-bottom:6px}
+.hm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--cds-gap-md)}
+.hm-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-xl);min-width:0}
+.hm-kpi{border-top:4px solid var(--color-border-line)}
+.hm-kpi-label{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium)}
+.hm-kpi-value{font-family:var(--font-anthropic-serif);font-weight:600;font-size:calc(var(--cds-font-size-title) * 1.15);letter-spacing:-0.02em;font-variant-numeric:tabular-nums;margin-top:var(--cds-gap-sm);line-height:1.1;min-height:1.1em}
+.hm-kpi-sub{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-top:var(--cds-gap-sm);font-variant-numeric:tabular-nums;line-height:1.5}
+.hm-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:var(--cds-gap-sm) var(--cds-gap-xl);align-items:end;margin-bottom:var(--cds-gap-lg)}
+.hm-h2{font-family:var(--font-anthropic-serif);font-size:var(--cds-font-size-title);font-weight:600;letter-spacing:-0.02em;line-height:1.15;margin:var(--cds-gap-sm) 0 0}
+.hm-h3{font-size:var(--cds-font-size-heading);font-weight:600;margin:0}
+.hm-note{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:0;line-height:1.6}
+.hm-sub{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:var(--cds-gap-xs) 0 var(--cds-gap-md);line-height:1.5}
+.hm-chart{position:relative;min-height:240px}
+.hm-chart.tall{min-height:420px}
+.hm-chart svg{display:block;width:100%;overflow:visible}
+.hm-chart text{font-size:var(--cds-font-size-caption);fill:var(--color-fg)}
+.hm-chart .axis text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption)}
+.hm-chart .axis path,.hm-chart .axis line{stroke:var(--cds-chart-axis)}
+.hm-chart .grid line{stroke:var(--cds-chart-grid)}
+.hm-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:calc(var(--cds-radius) / 2);padding:var(--cds-pad-sm) var(--cds-pad-md);font-size:var(--cds-font-size-caption);max-width:260px;z-index:5;font-variant-numeric:tabular-nums;line-height:1.45}
+.hm-tip .t{font-weight:600;margin-bottom:2px}
+.hm-legend{display:flex;flex-wrap:wrap;gap:var(--cds-gap-xs) var(--cds-gap-sm);margin-bottom:var(--cds-gap-md);min-height:1.4em}
+.hm-legend button,.hm-legend span{all:unset;display:inline-flex;align-items:center;gap:6px;font-size:var(--cds-font-size-caption);color:var(--color-fg);padding:3px 10px;border-radius:999px;border:1px solid var(--color-border-line)}
+.hm-legend button{cursor:pointer}
+.hm-legend button:focus-visible{outline:2px solid var(--color-fg)}
+.hm-legend button[aria-pressed="true"]{text-decoration:underline;font-weight:600;border-color:var(--color-fg)}
+.hm-legend i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.hm-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:var(--cds-gap-md)}
+.hm-tablewrap{max-height:560px;overflow:auto}
+.hm-table{width:100%;border-collapse:collapse;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.hm-table th{position:sticky;top:0;background:var(--color-panel);text-align:right;font-weight:600;color:var(--color-fg-muted);padding:8px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
+.hm-table td{text-align:right;padding:8px;border-bottom:1px solid var(--color-border-line)}
+.hm-table th:nth-child(1),.hm-table td:nth-child(1),.hm-table th:nth-child(2),.hm-table td:nth-child(2),.hm-table th:nth-child(6),.hm-table td:nth-child(6){text-align:left}
+.hm-err{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.hm-up{color:var(--color-bad)}
+.hm-down{color:var(--color-ok)}
+.hm-notes{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.hm-notes summary{cursor:pointer;color:var(--color-fg)}
+.hm-notes p{max-width:85ch;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="dash-root">
+<script>
+(function () {
+  var RAW = { dept_flows: "round,date,destination,origin,idps,type\n6,2024-03-31,Artibonite,Artibonite,14772,Same department\n6,2024-03-31,Artibonite,Ouest,12658,Other department\n6,2024-03-31,Centre,Artibonite,592,Other department\n6,2024-03-31,Centre,Centre,2714,Same department\n6,2024-03-31,Centre,Ouest,19629,Other department\n6,2024-03-31,Grand'Anse,Ouest,24708,Other department\n6,2024-03-31,Grand'Anse,Sud,50,Other department\n6,2024-03-31,Nippes,Ouest,16251,Other department\n6,2024-03-31,Ouest,Ouest,195764,Same department\n6,2024-03-31,Sud,Ouest,37553,Other department\n6,2024-03-31,Sud,Sud,652,Same department\n6,2024-03-31,Sud-Est,Ouest,37208,Other department\n7,2024-05-31,Sud-Est,Ouest,61831,Other department\n7,2024-05-31,Sud,Ouest,113677,Other department\n7,2024-05-31,Sud,Sud,950,Same department\n7,2024-05-31,Nord-Ouest,Nord-Ouest,3861,Same department\n7,2024-05-31,Nord-Ouest,Ouest,4407,Other department\n7,2024-05-31,Ouest,Centre,100,Other department\n7,2024-05-31,Ouest,Ouest,210976,Same department\n7,2024-05-31,Nippes,Ouest,30566,Other department\n7,2024-05-31,Nord-Est,Ouest,2478,Other department\n7,2024-05-31,Nord,Nord,581,Same department\n7,2024-05-31,Nord,Ouest,11514,Other department\n7,2024-05-31,Grand'Anse,Ouest,61428,Other department\n7,2024-05-31,Centre,Ouest,40753,Other department\n7,2024-05-31,Artibonite,Artibonite,17327,Same department\n7,2024-05-31,Artibonite,Ouest,17625,Other department\n8,2024-09-30,Artibonite,Artibonite,25174,Same department\n8,2024-09-30,Artibonite,Ouest,19392,Other department\n8,2024-09-30,Centre,Ouest,52045,Other department\n8,2024-09-30,Grand'Anse,Ouest,79722,Other department\n8,2024-09-30,Nord,Artibonite,55,Other department\n8,2024-09-30,Nord,Nord-Ouest,86,Other department\n8,2024-09-30,Nord,Ouest,35175,Other department\n8,2024-09-30,Nord-Est,Artibonite,320,Other department\n8,2024-09-30,Nord-Est,Ouest,2226,Other department\n8,2024-09-30,Nippes,Ouest,36510,Other department\n8,2024-09-30,Ouest,Ouest,242675,Same department\n8,2024-09-30,Nord-Ouest,Nord-Ouest,2813,Same department\n8,2024-09-30,Nord-Ouest,Ouest,7812,Other department\n8,2024-09-30,Sud,Ouest,113820,Other department\n8,2024-09-30,Sud,Sud,2782,Same department\n8,2024-09-30,Sud-Est,Ouest,82366,Other department\n9,2024-12-31,Sud-Est,Ouest,114239,Other department\n9,2024-12-31,Sud,Ouest,146364,Other department\n9,2024-12-31,Nord-Ouest,Artibonite,965,Other department\n9,2024-12-31,Nord-Ouest,Nord-Ouest,3519,Same department\n9,2024-12-31,Nord-Ouest,Ouest,9476,Other department\n9,2024-12-31,Ouest,Ouest,406839,Same department\n9,2024-12-31,Nippes,Ouest,46356,Other department\n9,2024-12-31,Nord-Est,Ouest,5466,Other department\n9,2024-12-31,Nord,Not reported,6128,Not reported\n9,2024-12-31,Nord,Ouest,58493,Other department\n9,2024-12-31,Grand'Anse,Ouest,91057,Other department\n9,2024-12-31,Centre,Artibonite,500,Other department\n9,2024-12-31,Centre,Ouest,67108,Other department\n9,2024-12-31,Artibonite,Artibonite,51522,Same department\n9,2024-12-31,Artibonite,Ouest,33197,Other department\n10,2025-06-30,Artibonite,Artibonite,56138,Same department\n10,2025-06-30,Artibonite,Centre,4532,Other department\n10,2025-06-30,Artibonite,Ouest,31634,Other department\n10,2025-06-30,Centre,Centre,138634,Same department\n10,2025-06-30,Centre,Ouest,8596,Other department\n10,2025-06-30,Grand'Anse,Ouest,112025,Other department\n10,2025-06-30,Nord,Artibonite,18660,Other department\n10,2025-06-30,Nord,Centre,20748,Other department\n10,2025-06-30,Nord,Ouest,76249,Other department\n10,2025-06-30,Nord-Est,Centre,2907,Other department\n10,2025-06-30,Nord-Est,Ouest,1527,Other department\n10,2025-06-30,Nippes,Ouest,56887,Other department\n10,2025-06-30,Ouest,Centre,1773,Other department\n10,2025-06-30,Ouest,Ouest,411443,Same department\n10,2025-06-30,Nord-Ouest,Artibonite,1304,Other department\n10,2025-06-30,Nord-Ouest,Centre,357,Other department\n10,2025-06-30,Nord-Ouest,Nord-Ouest,2395,Same department\n10,2025-06-30,Nord-Ouest,Ouest,12928,Other department\n10,2025-06-30,Sud,Ouest,185673,Other department\n10,2025-06-30,Sud-Est,Ouest,143183,Other department\n11,2025-09-30,Sud-Est,Ouest,161291,Other department\n11,2025-09-30,Sud,Ouest,200907,Other department\n11,2025-09-30,Nord-Ouest,Artibonite,1587,Other department\n11,2025-09-30,Nord-Ouest,Centre,381,Other department\n11,2025-09-30,Nord-Ouest,Ouest,17144,Other department\n11,2025-09-30,Ouest,Artibonite,200,Other department\n11,2025-09-30,Ouest,Centre,8383,Other department\n11,2025-09-30,Ouest,Ouest,384847,Same department\n11,2025-09-30,Nippes,Ouest,64439,Other department\n11,2025-09-30,Nord-Est,Centre,6266,Other department\n11,2025-09-30,Nord-Est,Ouest,374,Other department\n11,2025-09-30,Nord,Artibonite,19156,Other department\n11,2025-09-30,Nord,Centre,25033,Other department\n11,2025-09-30,Nord,Ouest,74651,Other department\n11,2025-09-30,Grand'Anse,Ouest,126386,Other department\n11,2025-09-30,Centre,Centre,199258,Same department\n11,2025-09-30,Artibonite,Artibonite,104700,Same department\n11,2025-09-30,Artibonite,Ouest,17196,Other department\n12,2025-12-31,Artibonite,Artibonite,135378,Same department\n12,2025-12-31,Artibonite,Ouest,14901,Other department\n12,2025-12-31,Centre,Centre,162374,Same department\n12,2025-12-31,Grand'Anse,Ouest,128792,Other department\n12,2025-12-31,Nord,Artibonite,55399,Other department\n12,2025-12-31,Nord,Centre,34130,Other department\n12,2025-12-31,Nord,Ouest,45462,Other department\n12,2025-12-31,Nord-Est,Centre,10139,Other department\n12,2025-12-31,Nord-Est,Ouest,1251,Other department\n12,2025-12-31,Nippes,Nippes,888,Same department\n12,2025-12-31,Nippes,Ouest,69749,Other department\n12,2025-12-31,Ouest,Centre,7766,Other department\n12,2025-12-31,Ouest,Ouest,400172,Same department\n12,2025-12-31,Nord-Ouest,Artibonite,1609,Other department\n12,2025-12-31,Nord-Ouest,Centre,429,Other department\n12,2025-12-31,Nord-Ouest,Ouest,18195,Other department\n12,2025-12-31,Sud,Ouest,197505,Other department\n12,2025-12-31,Sud-Est,Ouest,166115,Other department\n13,2026-05-31,Sud-Est,Ouest,175231,Other department\n13,2026-05-31,Sud,Ouest,193965,Other department\n13,2026-05-31,Nord-Ouest,Artibonite,1562,Other department\n13,2026-05-31,Nord-Ouest,Centre,451,Other department\n13,2026-05-31,Nord-Ouest,Ouest,18849,Other department\n13,2026-05-31,Ouest,Centre,1422,Other department\n13,2026-05-31,Ouest,Ouest,437347,Same department\n13,2026-05-31,Nippes,Ouest,72753,Other department\n13,2026-05-31,Centre,Centre,146012,Same department\n13,2026-05-31,Centre,Ouest,727,Other department\n13,2026-05-31,Nord-Est,Centre,10385,Other department\n13,2026-05-31,Nord-Est,Ouest,9688,Other department\n13,2026-05-31,Nord,Artibonite,30523,Other department\n13,2026-05-31,Nord,Centre,37090,Other department\n13,2026-05-31,Nord,Ouest,49419,Other department\n13,2026-05-31,Grand'Anse,Ouest,123080,Other department\n13,2026-05-31,Artibonite,Artibonite,134290,Same department\n13,2026-05-31,Artibonite,Ouest,24068,Other department\n14,2026-07-31,Artibonite,Artibonite,161839,Same department\n14,2026-07-31,Artibonite,Ouest,21815,Other department\n14,2026-07-31,Grand'Anse,Ouest,132588,Other department\n14,2026-07-31,Nord,Artibonite,30711,Other department\n14,2026-07-31,Nord,Centre,38667,Other department\n14,2026-07-31,Nord,Ouest,45672,Other department\n14,2026-07-31,Nord-Est,Artibonite,474,Other department\n14,2026-07-31,Nord-Est,Centre,13970,Other department\n14,2026-07-31,Nord-Est,Ouest,6316,Other department\n14,2026-07-31,Centre,Centre,143909,Same department\n14,2026-07-31,Centre,Ouest,632,Other department\n14,2026-07-31,Nippes,Ouest,73914,Other department\n14,2026-07-31,Ouest,Centre,240,Other department\n14,2026-07-31,Ouest,Ouest,423977,Same department\n14,2026-07-31,Ouest,Sud-Est,1137,Other department\n14,2026-07-31,Nord-Ouest,Artibonite,1538,Other department\n14,2026-07-31,Nord-Ouest,Centre,465,Other department\n14,2026-07-31,Nord-Ouest,Ouest,17399,Other department\n14,2026-07-31,Sud,Ouest,200386,Other department\n14,2026-07-31,Sud-Est,Ouest,174469,Other department\n14,2026-07-31,Sud-Est,Sud-Est,4338,Same department\n", commune_flows: "round,date,commune,pcode,department,origin,idps\n13,2026-05-31,Jean Rabel,HT0934,Nord-Ouest,Artibonite,1562\n13,2026-05-31,Lascahobas,HT0631,Centre,Centre,10784\n13,2026-05-31,Anse A Veau,HT1021,Nippes,Ouest,4594\n13,2026-05-31,Quartier Morin,HT0312,Nord,Centre,2230\n13,2026-05-31,Bombardopolis,HT0933,Nord-Ouest,Ouest,2301\n13,2026-05-31,Anse A Pitre,HT0234,Sud-Est,Ouest,7940\n13,2026-05-31,St. Raphael,HT0341,Nord,Centre,3037\n13,2026-05-31,Saint-Michel De L'Attalaye,HT0551,Artibonite,Artibonite,10235\n13,2026-05-31,Les Anglais,HT0752,Sud,Ouest,12751\n13,2026-05-31,Carrefour,HT0113,Ouest,Ouest,10159\n13,2026-05-31,Trou Du Nord,HT0431,Nord-Est,Ouest,1693\n13,2026-05-31,Saint Louis Du Nord,HT0921,Nord-Ouest,Ouest,4143\n13,2026-05-31,Paillant,HT1014,Nippes,Ouest,6210\n13,2026-05-31,Anse A Galet,HT0151,Ouest,Ouest,3578\n13,2026-05-31,Ranquitte,HT0343,Nord,Ouest,288\n13,2026-05-31,Mont Organise,HT0423,Nord-Est,Centre,376\n13,2026-05-31,Coteaux,HT0741,Sud,Ouest,2676\n13,2026-05-31,Petit Trou De Nippes,HT1022,Nippes,Ouest,3616\n13,2026-05-31,Mont Organise,HT0423,Nord-Est,Ouest,178\n13,2026-05-31,Kenscoff,HT0115,Ouest,Ouest,1943\n13,2026-05-31,Perches,HT0413,Nord-Est,Ouest,750\n13,2026-05-31,Maniche,HT0715,Sud,Ouest,4360\n13,2026-05-31,Port De Paix,HT0911,Nord-Ouest,Ouest,1088\n13,2026-05-31,Grande Riviere Du Nord,HT0331,Nord,Centre,700\n13,2026-05-31,Petion-Ville,HT0114,Ouest,Ouest,24411\n13,2026-05-31,Grande Riviere Du Nord,HT0331,Nord,Ouest,1500\n13,2026-05-31,Hinche,HT0611,Centre,Centre,27284\n13,2026-05-31,Pilate,HT0372,Nord,Artibonite,2515\n13,2026-05-31,Cornillon/Grd Bois,HT0134,Ouest,Centre,1422\n13,2026-05-31,Mombin Crochu,HT0443,Nord-Est,Centre,259\n13,2026-05-31,Grand Gosier,HT0232,Sud-Est,Ouest,6003\n13,2026-05-31,Pointe A Raquette,HT0152,Ouest,Ouest,4267\n13,2026-05-31,Gros Morne,HT0521,Artibonite,Artibonite,2673\n13,2026-05-31,Chantal,HT0713,Sud,Ouest,2350\n13,2026-05-31,Cerca Carvajal,HT0614,Centre,Centre,2850\n13,2026-05-31,Aquin,HT0731,Sud,Ouest,37233\n13,2026-05-31,Pilate,HT0372,Nord,Ouest,3983\n13,2026-05-31,Thiotte,HT0233,Sud-Est,Ouest,9632\n13,2026-05-31,Ouanaminthe,HT0421,Nord-Est,Centre,8415\n13,2026-05-31,Roseaux,HT0832,Grand'Anse,Ouest,10100\n13,2026-05-31,Cite Soleil,HT0117,Ouest,Ouest,21861\n13,2026-05-31,Camp Perrin,HT0714,Sud,Ouest,1100\n13,2026-05-31,Jeremie,HT0811,Grand'Anse,Ouest,23809\n13,2026-05-31,Mole Saint Nicolas,HT0931,Nord-Ouest,Ouest,2022\n13,2026-05-31,Sainte Suzanne,HT0432,Nord-Est,Ouest,1752\n13,2026-05-31,Carice,HT0442,Nord-Est,Ouest,126\n13,2026-05-31,Fonds Des Negres,HT1013,Nippes,Ouest,6492\n13,2026-05-31,Port Margot,HT0352,Nord,Ouest,2208\n13,2026-05-31,L'Estere,HT0513,Artibonite,Artibonite,2289\n13,2026-05-31,Fort Liberte,HT0411,Nord-Est,Centre,175\n13,2026-05-31,Bonbon,HT0813,Grand'Anse,Ouest,3292\n13,2026-05-31,Cerca La Source,HT0641,Centre,Centre,691\n13,2026-05-31,Plaisance,HT0371,Nord,Ouest,11890\n13,2026-05-31,Cornillon/Grd Bois,HT0134,Ouest,Ouest,650\n13,2026-05-31,Marigot,HT0212,Sud-Est,Ouest,10014\n13,2026-05-31,La Vallee,HT0214,Sud-Est,Ouest,19611\n13,2026-05-31,Pignon,HT0344,Nord,Ouest,1707\n13,2026-05-31,Arniquet,HT0723,Sud,Ouest,3116\n13,2026-05-31,Cotes De Fer,HT0222,Sud-Est,Ouest,14950\n13,2026-05-31,Les Irois,HT0823,Grand'Anse,Ouest,2415\n13,2026-05-31,Arnaud,HT1024,Nippes,Ouest,4091\n13,2026-05-31,Milot,HT0323,Nord,Centre,830\n13,2026-05-31,Tabarre,HT0118,Ouest,Ouest,7477\n13,2026-05-31,Dame-Marie,HT0822,Grand'Anse,Ouest,9420\n13,2026-05-31,Belladere,HT0632,Centre,Centre,41548\n13,2026-05-31,Maissade,HT0612,Centre,Centre,3862\n13,2026-05-31,Belle Anse,HT0231,Sud-Est,Ouest,14340\n13,2026-05-31,Arcahaie,HT0141,Ouest,Ouest,14036\n13,2026-05-31,Ile A Vache,HT0716,Sud,Ouest,279\n13,2026-05-31,Desdunes,HT0544,Artibonite,Artibonite,391\n13,2026-05-31,Marmelade,HT0552,Artibonite,Ouest,1311\n13,2026-05-31,Terrier Rouge,HT0433,Nord-Est,Centre,1160\n13,2026-05-31,Grand-Goave,HT0123,Ouest,Ouest,15671\n13,2026-05-31,Bainet,HT0221,Sud-Est,Ouest,16307\n13,2026-05-31,Torbeck,HT0712,Sud,Ouest,19520\n13,2026-05-31,Mirebalais,HT0621,Centre,Centre,14742\n13,2026-05-31,Grand Boucan,HT1032,Nippes,Ouest,4530\n13,2026-05-31,Jacmel,HT0211,Sud-Est,Ouest,71753\n13,2026-05-31,Jean Rabel,HT0934,Nord-Ouest,Ouest,4484\n13,2026-05-31,Anse D'Hainault,HT0821,Grand'Anse,Ouest,14210\n13,2026-05-31,Caracol,HT0434,Nord-Est,Ouest,2119\n13,2026-05-31,Bahon,HT0332,Nord,Ouest,2245\n13,2026-05-31,Petite Riviere De Nippes,HT1012,Nippes,Ouest,9086\n13,2026-05-31,Pestel,HT0834,Grand'Anse,Ouest,15052\n13,2026-05-31,Terre Neuve,HT0522,Artibonite,Ouest,1805\n13,2026-05-31,Dessalines,HT0541,Artibonite,Artibonite,11338\n13,2026-05-31,Croix-Des-Bouquets,HT0131,Ouest,Ouest,2573\n13,2026-05-31,Les Cayes,HT0711,Sud,Ouest,46489\n13,2026-05-31,Pignon,HT0344,Nord,Centre,353\n13,2026-05-31,Bas Limbe,HT0362,Nord,Ouest,150\n13,2026-05-31,St. Louis Du Sud,HT0732,Sud,Ouest,15879\n13,2026-05-31,St. Jean Du Sud,HT0722,Sud,Ouest,5800\n13,2026-05-31,Limonade,HT0313,Nord,Centre,4675\n13,2026-05-31,Port-Au-Prince,HT0111,Ouest,Ouest,160176\n13,2026-05-31,Plaine Du Nord,HT0322,Nord,Ouest,2105\n13,2026-05-31,Roche-A-Bateau,HT0743,Sud,Ouest,4200\n13,2026-05-31,Gonaives,HT0511,Artibonite,Ouest,1050\n13,2026-05-31,Delmas,HT0112,Ouest,Ouest,83059\n13,2026-05-31,Anse A Foleur,HT0922,Nord-Ouest,Ouest,874\n13,2026-05-31,Bassin Bleu,HT0913,Nord-Ouest,Ouest,2424\n13,2026-05-31,Savanette,HT0633,Centre,Centre,2215\n13,2026-05-31,Grande Saline,HT0543,Artibonite,Artibonite,1040\n13,2026-05-31,Limbe,HT0361,Nord,Ouest,5705\n13,2026-05-31,Gonaives,HT0511,Artibonite,Artibonite,14272\n13,2026-05-31,Abricots,HT0812,Grand'Anse,Ouest,19020\n13,2026-05-31,Miragoane,HT1011,Nippes,Ouest,13236\n13,2026-05-31,Baraderes,HT1031,Nippes,Ouest,7361\n13,2026-05-31,Corail,HT0831,Grand'Anse,Ouest,6550\n13,2026-05-31,Limonade,HT0313,Nord,Ouest,4155\n13,2026-05-31,Cap Haitien,HT0311,Nord,Artibonite,28008\n13,2026-05-31,Milot,HT0323,Nord,Ouest,3074\n13,2026-05-31,Saint-Marc,HT0531,Artibonite,Artibonite,21210\n13,2026-05-31,Tiburon,HT0753,Sud,Ouest,3576\n13,2026-05-31,Maissade,HT0612,Centre,Ouest,727\n13,2026-05-31,Verrettes,HT0532,Artibonite,Artibonite,64174\n13,2026-05-31,Moron,HT0814,Grand'Anse,Ouest,6525\n13,2026-05-31,Borgne,HT0351,Nord,Ouest,4735\n13,2026-05-31,Quartier Morin,HT0312,Nord,Ouest,2950\n13,2026-05-31,Cap Haitien,HT0311,Nord,Centre,22640\n13,2026-05-31,Thomonde,HT0613,Centre,Centre,6714\n13,2026-05-31,Petit Goave,HT0122,Ouest,Ouest,11129\n13,2026-05-31,Beaumont,HT0833,Grand'Anse,Ouest,5437\n13,2026-05-31,Port-Salut,HT0721,Sud,Ouest,5602\n13,2026-05-31,Chamsolme,HT0914,Nord-Ouest,Ouest,355\n13,2026-05-31,Saint-Michel De L'Attalaye,HT0551,Artibonite,Ouest,3399\n13,2026-05-31,Terrier Rouge,HT0433,Nord-Est,Ouest,228\n13,2026-05-31,Anse Rouge,HT0523,Artibonite,Ouest,6894\n13,2026-05-31,Fort Liberte,HT0411,Nord-Est,Ouest,2482\n13,2026-05-31,Dondon,HT0342,Nord,Ouest,372\n13,2026-05-31,Cayes-Jacmel,HT0213,Sud-Est,Ouest,4681\n13,2026-05-31,Saint-Marc,HT0531,Artibonite,Ouest,106\n13,2026-05-31,La Chapelle,HT0533,Artibonite,Artibonite,2305\n13,2026-05-31,Plaisance Du Sud,HT1025,Nippes,Ouest,8144\n13,2026-05-31,Gros Morne,HT0521,Artibonite,Ouest,5505\n13,2026-05-31,Chardonnieres,HT0751,Sud,Ouest,5006\n13,2026-05-31,La Tortue,HT0912,Nord-Ouest,Ouest,226\n13,2026-05-31,Cavaillon,HT0733,Sud,Ouest,18278\n13,2026-05-31,Anse A Foleur,HT0922,Nord-Ouest,Centre,451\n13,2026-05-31,Cabaret,HT0142,Ouest,Ouest,26895\n13,2026-05-31,Ennery,HT0512,Artibonite,Ouest,3998\n13,2026-05-31,Chambellan,HT0815,Grand'Anse,Ouest,7250\n13,2026-05-31,Port-A-Piment,HT0742,Sud,Ouest,5750\n13,2026-05-31,Leogane,HT0121,Ouest,Ouest,49462\n13,2026-05-31,L'Asile,HT1023,Nippes,Ouest,5393\n13,2026-05-31,Saut D'Eau,HT0622,Centre,Centre,2094\n13,2026-05-31,Ferrier,HT0412,Nord-Est,Ouest,264\n13,2026-05-31,Limbe,HT0361,Nord,Centre,2625\n13,2026-05-31,Petite Riviere De L'Artibonite,HT0542,Artibonite,Artibonite,4363\n13,2026-05-31,Boucan Carre,HT0623,Centre,Centre,24201\n13,2026-05-31,Acul Du Nord,HT0321,Nord,Ouest,2190\n13,2026-05-31,Thomassique,HT0642,Centre,Centre,9027\n13,2026-05-31,La Victoire,HT0345,Nord,Ouest,162\n13,2026-05-31,Valliere,HT0441,Nord-Est,Ouest,96\n13,2026-05-31,Baie De Henne,HT0932,Nord-Ouest,Ouest,932\n14,2026-07-31,Chardonnieres,HT0751,Sud,Ouest,5044\n14,2026-07-31,Terre Neuve,HT0522,Artibonite,Ouest,2091\n14,2026-07-31,St. Jean Du Sud,HT0722,Sud,Ouest,7350\n14,2026-07-31,Torbeck,HT0712,Sud,Ouest,20725\n14,2026-07-31,Kenscoff,HT0115,Ouest,Sud-Est,1137\n14,2026-07-31,Thomassique,HT0642,Centre,Centre,9630\n14,2026-07-31,Marmelade,HT0552,Artibonite,Ouest,1477\n14,2026-07-31,Perches,HT0413,Nord-Est,Ouest,806\n14,2026-07-31,Plaisance Du Sud,HT1025,Nippes,Ouest,8316\n14,2026-07-31,Port-Au-Prince,HT0111,Ouest,Ouest,140893\n14,2026-07-31,Acul Du Nord,HT0321,Nord,Ouest,2094\n14,2026-07-31,Beaumont,HT0833,Grand'Anse,Ouest,5565\n14,2026-07-31,Milot,HT0323,Nord,Ouest,3679\n14,2026-07-31,Anse A Foleur,HT0922,Nord-Ouest,Ouest,912\n14,2026-07-31,Delmas,HT0112,Ouest,Ouest,83987\n14,2026-07-31,Anse D'Hainault,HT0821,Grand'Anse,Ouest,18690\n14,2026-07-31,Baie De Henne,HT0932,Nord-Ouest,Ouest,942\n14,2026-07-31,Grande Saline,HT0543,Artibonite,Artibonite,1104\n14,2026-07-31,La Chapelle,HT0533,Artibonite,Artibonite,2404\n14,2026-07-31,Tiburon,HT0753,Sud,Ouest,3603\n14,2026-07-31,Les Irois,HT0823,Grand'Anse,Ouest,2070\n14,2026-07-31,Dame-Marie,HT0822,Grand'Anse,Ouest,10360\n14,2026-07-31,Cerca La Source,HT0641,Centre,Centre,969\n14,2026-07-31,Savanette,HT0633,Centre,Centre,2162\n14,2026-07-31,Fonds Des Negres,HT1013,Nippes,Ouest,6557\n14,2026-07-31,Limbe,HT0361,Nord,Ouest,3595\n14,2026-07-31,Les Cayes,HT0711,Sud,Ouest,45435\n14,2026-07-31,Bonbon,HT0813,Grand'Anse,Ouest,3171\n14,2026-07-31,Mole Saint Nicolas,HT0931,Nord-Ouest,Ouest,2079\n14,2026-07-31,Port-Salut,HT0721,Sud,Ouest,5652\n14,2026-07-31,Anse A Foleur,HT0922,Nord-Ouest,Centre,465\n14,2026-07-31,Miragoane,HT1011,Nippes,Ouest,13314\n14,2026-07-31,Chambellan,HT0815,Grand'Anse,Ouest,7750\n14,2026-07-31,Maissade,HT0612,Centre,Ouest,632\n14,2026-07-31,Chamsolme,HT0914,Nord-Ouest,Ouest,368\n14,2026-07-31,Port Margot,HT0352,Nord,Ouest,2358\n14,2026-07-31,Boucan Carre,HT0623,Centre,Centre,24106\n14,2026-07-31,Gonaives,HT0511,Artibonite,Artibonite,26428\n14,2026-07-31,L'Estere,HT0513,Artibonite,Artibonite,3249\n14,2026-07-31,Carrefour,HT0113,Ouest,Ouest,10193\n14,2026-07-31,Limonade,HT0313,Nord,Ouest,4500\n14,2026-07-31,Port-A-Piment,HT0742,Sud,Ouest,5857\n14,2026-07-31,Mont Organise,HT0423,Nord-Est,Centre,628\n14,2026-07-31,Jeremie,HT0811,Grand'Anse,Ouest,23984\n14,2026-07-31,St. Louis Du Sud,HT0732,Sud,Ouest,17105\n14,2026-07-31,Petite Riviere De L'Artibonite,HT0542,Artibonite,Artibonite,8896\n14,2026-07-31,Grand Boucan,HT1032,Nippes,Ouest,4536\n14,2026-07-31,Grande Riviere Du Nord,HT0331,Nord,Ouest,5240\n14,2026-07-31,Mirebalais,HT0621,Centre,Centre,13401\n14,2026-07-31,Marigot,HT0212,Sud-Est,Ouest,7255\n14,2026-07-31,Anse A Veau,HT1021,Nippes,Ouest,4606\n14,2026-07-31,Sainte Suzanne,HT0432,Nord-Est,Ouest,812\n14,2026-07-31,Trou Du Nord,HT0431,Nord-Est,Ouest,2357\n14,2026-07-31,Arnaud,HT1024,Nippes,Ouest,4161\n14,2026-07-31,Cap Haitien,HT0311,Nord,Artibonite,28168\n14,2026-07-31,Dessalines,HT0541,Artibonite,Artibonite,15735\n14,2026-07-31,St. Raphael,HT0341,Nord,Centre,3140\n14,2026-07-31,Saint-Michel De L'Attalaye,HT0551,Artibonite,Ouest,2770\n14,2026-07-31,Grande Riviere Du Nord,HT0331,Nord,Centre,1020\n14,2026-07-31,Belladere,HT0632,Centre,Centre,39072\n14,2026-07-31,Plaisance,HT0371,Nord,Ouest,5100\n14,2026-07-31,Aquin,HT0731,Sud,Ouest,45329\n14,2026-07-31,Ile A Vache,HT0716,Sud,Ouest,277\n14,2026-07-31,Plaine Du Nord,HT0322,Nord,Ouest,2310\n14,2026-07-31,Bombardopolis,HT0933,Nord-Ouest,Ouest,2229\n14,2026-07-31,Hinche,HT0611,Centre,Centre,26994\n14,2026-07-31,Bainet,HT0221,Sud-Est,Ouest,16794\n14,2026-07-31,Camp Perrin,HT0714,Sud,Ouest,698\n14,2026-07-31,Bahon,HT0332,Nord,Ouest,2290\n14,2026-07-31,Bas Limbe,HT0362,Nord,Ouest,300\n14,2026-07-31,Thiotte,HT0233,Sud-Est,Ouest,9690\n14,2026-07-31,La Victoire,HT0345,Nord,Ouest,162\n14,2026-07-31,Port De Paix,HT0911,Nord-Ouest,Ouest,1181\n14,2026-07-31,Bassin Bleu,HT0913,Nord-Ouest,Ouest,2569\n14,2026-07-31,Dondon,HT0342,Nord,Ouest,384\n14,2026-07-31,Limbe,HT0361,Nord,Centre,3519\n14,2026-07-31,Ouanaminthe,HT0421,Nord-Est,Centre,7373\n14,2026-07-31,Ranquitte,HT0343,Nord,Ouest,299\n14,2026-07-31,Gros Morne,HT0521,Artibonite,Ouest,6050\n14,2026-07-31,Cornillon/Grd Bois,HT0134,Ouest,Ouest,142\n14,2026-07-31,Pestel,HT0834,Grand'Anse,Ouest,15688\n14,2026-07-31,Limonade,HT0313,Nord,Centre,4560\n14,2026-07-31,Carice,HT0442,Nord-Est,Centre,63\n14,2026-07-31,Chantal,HT0713,Sud,Ouest,1604\n14,2026-07-31,Les Anglais,HT0752,Sud,Ouest,12893\n14,2026-07-31,Pignon,HT0344,Nord,Centre,296\n14,2026-07-31,Croix-Des-Bouquets,HT0131,Ouest,Ouest,2818\n14,2026-07-31,Borgne,HT0351,Nord,Ouest,4670\n14,2026-07-31,Corail,HT0831,Grand'Anse,Ouest,6125\n14,2026-07-31,Fort Liberte,HT0411,Nord-Est,Centre,175\n14,2026-07-31,Saint-Marc,HT0531,Artibonite,Artibonite,19805\n14,2026-07-31,Kenscoff,HT0115,Ouest,Ouest,500\n14,2026-07-31,Petit Goave,HT0122,Ouest,Ouest,11332\n14,2026-07-31,Cornillon/Grd Bois,HT0134,Ouest,Centre,240\n14,2026-07-31,Grand Gosier,HT0232,Sud-Est,Ouest,6103\n14,2026-07-31,Caracol,HT0434,Nord-Est,Centre,2373\n14,2026-07-31,Roche-A-Bateau,HT0743,Sud,Ouest,4056\n14,2026-07-31,Baraderes,HT1031,Nippes,Ouest,7452\n14,2026-07-31,Cavaillon,HT0733,Sud,Ouest,13941\n14,2026-07-31,Quartier Morin,HT0312,Nord,Centre,2305\n14,2026-07-31,Jean Rabel,HT0934,Nord-Ouest,Ouest,4416\n14,2026-07-31,Pignon,HT0344,Nord,Ouest,1452\n14,2026-07-31,Belle Anse,HT0231,Sud-Est,Ouest,12153\n14,2026-07-31,Anse A Galet,HT0151,Ouest,Ouest,3950\n14,2026-07-31,Cayes-Jacmel,HT0213,Sud-Est,Ouest,5129\n14,2026-07-31,Ennery,HT0512,Artibonite,Ouest,4063\n14,2026-07-31,La Tortue,HT0912,Nord-Ouest,Ouest,231\n14,2026-07-31,Carice,HT0442,Nord-Est,Ouest,92\n14,2026-07-31,Tabarre,HT0118,Ouest,Ouest,5467\n14,2026-07-31,Maniche,HT0715,Sud,Ouest,4533\n14,2026-07-31,Saut D'Eau,HT0622,Centre,Centre,2335\n14,2026-07-31,Cabaret,HT0142,Ouest,Ouest,10994\n14,2026-07-31,Quartier Morin,HT0312,Nord,Ouest,3000\n14,2026-07-31,Ferrier,HT0412,Nord-Est,Artibonite,474\n14,2026-07-31,Thomonde,HT0613,Centre,Centre,6707\n14,2026-07-31,Belle Anse,HT0231,Sud-Est,Sud-Est,1270\n14,2026-07-31,Grand-Goave,HT0123,Ouest,Ouest,15970\n14,2026-07-31,Saint-Michel De L'Attalaye,HT0551,Artibonite,Artibonite,18599\n14,2026-07-31,Leogane,HT0121,Ouest,Ouest,49637\n14,2026-07-31,Petion-Ville,HT0114,Ouest,Ouest,28871\n14,2026-07-31,Pointe A Raquette,HT0152,Ouest,Ouest,4091\n14,2026-07-31,Cap Haitien,HT0311,Nord,Centre,22764\n14,2026-07-31,Moron,HT0814,Grand'Anse,Ouest,7105\n14,2026-07-31,Milot,HT0323,Nord,Centre,1063\n14,2026-07-31,Anse Rouge,HT0523,Artibonite,Ouest,5364\n14,2026-07-31,Fort Liberte,HT0411,Nord-Est,Ouest,2196\n14,2026-07-31,Valliere,HT0441,Nord-Est,Centre,90\n14,2026-07-31,Pilate,HT0372,Nord,Artibonite,2543\n14,2026-07-31,Terrier Rouge,HT0433,Nord-Est,Centre,1619\n14,2026-07-31,Mombin Crochu,HT0443,Nord-Est,Centre,262\n14,2026-07-31,Verrettes,HT0532,Artibonite,Artibonite,63304\n14,2026-07-31,Gros Morne,HT0521,Artibonite,Artibonite,1865\n14,2026-07-31,Pilate,HT0372,Nord,Ouest,4239\n14,2026-07-31,La Vallee,HT0214,Sud-Est,Ouest,19938\n14,2026-07-31,Cotes De Fer,HT0222,Sud-Est,Ouest,13577\n14,2026-07-31,Petite Riviere De Nippes,HT1012,Nippes,Ouest,9528\n14,2026-07-31,Paillant,HT1014,Nippes,Ouest,6232\n14,2026-07-31,Ennery,HT0512,Artibonite,Artibonite,450\n14,2026-07-31,Marigot,HT0212,Sud-Est,Sud-Est,3068\n14,2026-07-31,Capotille,HT0422,Nord-Est,Centre,346\n14,2026-07-31,Jean Rabel,HT0934,Nord-Ouest,Artibonite,1538\n14,2026-07-31,Capotille,HT0422,Nord-Est,Ouest,50\n14,2026-07-31,Maissade,HT0612,Centre,Centre,4018\n14,2026-07-31,Arniquet,HT0723,Sud,Ouest,3109\n14,2026-07-31,Cite Soleil,HT0117,Ouest,Ouest,41041\n14,2026-07-31,Valliere,HT0441,Nord-Est,Ouest,3\n14,2026-07-31,Roseaux,HT0832,Grand'Anse,Ouest,10182\n14,2026-07-31,Anse A Pitre,HT0234,Sud-Est,Ouest,8079\n14,2026-07-31,Sainte Suzanne,HT0432,Nord-Est,Centre,1041\n14,2026-07-31,Jacmel,HT0211,Sud-Est,Ouest,75751\n14,2026-07-31,Coteaux,HT0741,Sud,Ouest,3175\n14,2026-07-31,L'Asile,HT1023,Nippes,Ouest,5586\n14,2026-07-31,Petit Trou De Nippes,HT1022,Nippes,Ouest,3626\n14,2026-07-31,Cerca Carvajal,HT0614,Centre,Centre,3000\n14,2026-07-31,Arcahaie,HT0141,Ouest,Ouest,14091\n14,2026-07-31,Lascahobas,HT0631,Centre,Centre,11515\n14,2026-07-31,Abricots,HT0812,Grand'Anse,Ouest,21898\n14,2026-07-31,Saint Louis Du Nord,HT0921,Nord-Ouest,Ouest,2472\n" };
+  var DATA = {}; Object.keys(RAW).forEach(function (k) { DATA[k] = d3.csvParse(RAW[k]); });
+  var calcs = {}, draws = {};
+  window.dash = {
+    colors: [0,1,2,3,4,5,6,7].map(function (i) { return 'var(--c' + i + ')'; }),
+    data: function (id) {
+      if (DATA[id]) return { status: 'ok', data: DATA[id], columns: DATA[id].columns };
+      var c = calcs[id];
+      if (c) { if (!c.cache) c.cache = c.fn.apply(null, c.inputs.map(function (i) { return dash.data(i).data; })); return { status: 'ok', data: c.cache }; }
+      return { status: 'missing', data: [] };
+    },
+    calc: function (id, o) { calcs[id] = o; },
+    draw: function (name, fn) {
+      if (typeof fn === 'function') { draws[name] = fn; return; }
+      run(name);
+    },
+    setLink: function () {}, params: function () { return {}; }, setParams: function () {}, onData: function (fn) { fn(); }
+  };
+  function run(name) {
+    var fn = draws[name]; if (!fn) return;
+    document.querySelectorAll('[data-draw="' + name + '"]').forEach(function (el) { try { fn(el); } catch (e) { console.error(name, e); } });
+  }
+  window.__dashRunAll = function () { Object.keys(draws).forEach(run); document.querySelectorAll('.dash-skeleton').forEach(function (e) { e.classList.remove('dash-skeleton'); }); };
+  var lastW = 0, t;
+  window.addEventListener('resize', function () { var w = document.getElementById('dash-root').clientWidth; if (w === lastW) return; lastW = w; clearTimeout(t); t = setTimeout(window.__dashRunAll, 150); });
+})();
+</script>
+
+
+<div class="hm">
+  <header class="hm-hero" id="top">
+    <span class="hm-eyebrow">Haiti · Internal displacement tracker</span>
+    <h1 class="hm-title">Haiti internal displacement: where people fled from, and where they live now</h1>
+    <p class="hm-lede" id="takeaway" data-read lang="en"><b data-draw="lede-total" class="dash-skeleton">—</b> people were displaced inside Haiti in <b data-draw="lede-date">—</b>, <b data-draw="lede-change">—</b> on the previous count. <b data-draw="lede-other">—</b> of them now live in a different department from the one they fled, and <b data-draw="lede-ouest">—</b> fled from Ouest.</p>
+  </header>
+
+  <div class="hm-controls" id="controls">
+    <label>Survey round (department view)
+      <select class="dash-select" data-draw="round-select" aria-label="Survey round" data-source="round_summary"></select>
+    </label>
+    <label>Host department (commune view)
+      <select class="dash-select" data-draw="dept-select" aria-label="Host department" data-source="commune_summary"></select>
+    </label>
+    <label class="hm-check"><input type="checkbox" id="within" checked> Include moves within the same department</label>
+  </div>
+
+  <div class="hm-kpis" id="kpis">
+    <div class="hm-card hm-kpi" id="kpi-total-card" data-embeddable>
+      <div class="hm-kpi-label">Displaced people, nationwide</div>
+      <div class="hm-kpi-value dash-skeleton" data-draw="kpi-total">—</div>
+      <div class="hm-kpi-sub" data-draw="kpi-total-sub">—</div>
+    </div>
+    <div class="hm-card hm-kpi" id="kpi-other-card" data-embeddable>
+      <div class="hm-kpi-label">Living in another department</div>
+      <div class="hm-kpi-value dash-skeleton" data-draw="kpi-other">—</div>
+      <div class="hm-kpi-sub" data-draw="kpi-other-sub">—</div>
+    </div>
+    <div class="hm-card hm-kpi" id="kpi-host-card" data-embeddable>
+      <div class="hm-kpi-label">Largest host department</div>
+      <div class="hm-kpi-value dash-skeleton" data-draw="kpi-host">—</div>
+      <div class="hm-kpi-sub" data-draw="kpi-host-sub">—</div>
+    </div>
+    <div class="hm-card hm-kpi" id="kpi-ouest-card" data-embeddable>
+      <div class="hm-kpi-label">Fled from Ouest</div>
+      <div class="hm-kpi-value dash-skeleton" data-draw="kpi-ouest">—</div>
+      <div class="hm-kpi-sub" data-draw="kpi-ouest-sub">—</div>
+    </div>
+  </div>
+
+  <section class="hm-card" id="flows" data-embeddable>
+    <div class="hm-head">
+      <div><span class="hm-eyebrow">Department view</span><h2 class="hm-h2">Where people fled from, and where they live now</h2></div>
+      <p class="hm-note">Left: the department people fled from. Right: the department where they now live. Band width is the number of people. Click a host department to see its communes below.</p>
+    </div>
+    <div class="hm-chart tall" data-draw="flow" data-source="dept_flows"></div>
+  </section>
+
+  <section class="hm-card" id="trend" data-embeddable>
+    <div class="hm-head">
+      <div><span class="hm-eyebrow">Over time</span><h2 class="hm-h2">Displaced people hosted in each department</h2></div>
+      <p class="hm-note">One point per survey round. Point at the chart to read a round; click a department to highlight it and filter the commune view.</p>
+    </div>
+    <div class="hm-legend" data-draw="trend-legend" data-source="dept_hosted"></div>
+    <div class="hm-chart" data-draw="trend" data-source="dept_hosted"></div>
+  </section>
+
+  <section id="communes">
+  <div class="hm-head">
+    <div><span class="hm-eyebrow">Commune view</span><h2 class="hm-h2">Where displaced people are living, commune by commune</h2></div>
+    <p class="hm-note">Pick a host department above, or click one in the charts, to narrow this view. IOM records origin by department only.</p>
+  </div>
+  <div class="hm-grid2">
+    <section class="hm-card" id="commune-bars" data-embeddable>
+      <h3 class="hm-h3">Communes hosting the most displaced people</h3>
+      <p class="hm-sub"><span data-draw="commune-scope">—</span>, latest round (<span data-draw="commune-date">—</span>). Bars are split by department of origin.</p>
+      <div class="hm-legend" data-draw="commune-legend" data-source="commune_flows"></div>
+      <div class="hm-chart" data-draw="commune-bars" data-source="commune_flows commune_summary"></div>
+    </section>
+
+    <section class="hm-card" id="commune-table" data-embeddable>
+      <h3 class="hm-h3">Every host commune</h3>
+      <p class="hm-sub">Latest round compared with the one before it.</p>
+      <div class="hm-tablewrap">
+        <table class="hm-table" data-source="commune_summary" data-row-key="pcode">
+          <thead><tr>
+            <th data-field="commune">Commune</th>
+            <th data-field="department">Department</th>
+            <th data-field="idps_now">Displaced</th>
+            <th data-field="idps_prev">Previous round</th>
+            <th data-field="change">Change</th>
+            <th data-field="main_origin">Main origin</th>
+            <th data-field="other_dept_share">From another dept.</th>
+          </tr></thead>
+          <tbody data-draw="commune-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  </section>
+
+  <details class="hm-notes" id="notes">
+    <summary>About these numbers</summary>
+    <p>Source: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM), countrywide baseline assessments, as published on the Humanitarian Data Exchange (dataset "Haiti IOM Displacement Tracking Matrix (DTM) from API").</p>
+    <p>"Displaced people" are internally displaced persons counted where they live at the date of each survey round. It is a count of everyone displaced at that date, not of new moves since the last round. People who have returned home are not included.</p>
+    <p>IOM records where people came from at department level only, and where they live now down to the commune. A band from Ouest to Sud means people who fled somewhere in Ouest and now live in Sud. Moves within the same department include, for example, people who fled one neighbourhood of Port-au-Prince for Pétion-Ville. A small number in the December 2024 round have no recorded origin.</p>
+    <p>The department view covers every round since March 2024. The commune view covers the two latest rounds.</p>
+  </details>
+<footer class="hm-footer">
+  <p>Source: “International Organization for Migration (IOM), Displacement Tracking Matrix (DTM)”. Data: <a href="https://data.humdata.org/dataset/hti-iom-dtm-from-api" rel="noopener">Haiti IOM Displacement Tracking Matrix (DTM) from API</a>, Humanitarian Data Exchange, rounds 6–14 (March 2024 – July 2026), retrieved 17 December 2026.</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  var fmt = d3.format(',');
+  var pct = d3.format('.0%');
+  var sgn = d3.format('+,');
+  var spct = d3.format('+.1%');
+  function sfmt(v) { v = +v; if (v >= 1e6) return d3.format('.2~f')(v / 1e6) + 'M'; if (v >= 1e3) return d3.format('.3~r')(v / 1e3) + 'k'; return String(v); }
+  function toDate(s) { return new Date(s + 'T00:00:00Z'); }
+  function dfmt(s) { return d3.utcFormat('%b %Y')(toDate(s)); }
+  function enc(s) { return String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D'); }
+  var ORDER = ['Ouest', 'Sud', 'Artibonite', 'Sud-Est', 'Centre', "Grand'Anse", 'Nord', 'Nippes'];
+  function color(n) { var i = ORDER.indexOf(n); return i >= 0 && dash.colors[i] ? dash.colors[i] : 'var(--cds-chart-muted)'; }
+  function rank(n) { var i = ORDER.indexOf(n); return i < 0 ? 99 : i; }
+
+  var S = window.hmState = window.hmState || { round: null, dept: '', within: true, hl: null };
+  var ALL = ['lede-total', 'lede-date', 'lede-change', 'lede-other', 'lede-ouest', 'round-select', 'dept-select',
+    'kpi-total', 'kpi-total-sub', 'kpi-other', 'kpi-other-sub', 'kpi-host', 'kpi-host-sub', 'kpi-ouest', 'kpi-ouest-sub',
+    'flow', 'trend', 'trend-legend', 'commune-scope', 'commune-date', 'commune-legend', 'commune-bars', 'commune-rows'];
+  function redrawAll() { ALL.forEach(function (n) { dash.draw(n); }); }
+
+  dash.calc('round_summary', {
+    inputs: ['dept_flows'],
+    title: 'Totals by survey round',
+    description: 'Displaced people in each round, how many live in a different department from the one they fled, the share who fled from Ouest, and the change on the previous round.',
+    fn: function (flows) {
+      var by = d3.rollups(flows, function (v) {
+        return {
+          date: v[0].date,
+          total: d3.sum(v, function (d) { return +d.idps; }),
+          other: d3.sum(v, function (d) { return d.type === 'Other department' ? +d.idps : 0; }),
+          ouest: d3.sum(v, function (d) { return d.origin === 'Ouest' ? +d.idps : 0; })
+        };
+      }, function (d) { return +d.round; }).sort(function (a, b) { return a[0] - b[0]; });
+      return by.map(function (e, i) {
+        var s = e[1], p = i ? by[i - 1][1] : null;
+        return {
+          round: e[0], date: s.date, total: s.total,
+          other_dept: s.other, other_share: s.other / s.total,
+          from_ouest: s.ouest, from_ouest_share: s.ouest / s.total,
+          prev_date: p ? p.date : null,
+          change: p ? s.total - p.total : null,
+          change_pct: p ? (s.total - p.total) / p.total : null
+        };
+      });
+    }
+  });
+
+  dash.calc('dept_hosted', {
+    inputs: ['dept_flows'],
+    title: 'Displaced people hosted in each department',
+    description: 'Displaced people living in each department, summed over every department of origin, per survey round.',
+    fn: function (flows) {
+      return d3.rollups(flows, function (v) { return { date: v[0].date, idps: d3.sum(v, function (d) { return +d.idps; }) }; },
+        function (d) { return +d.round; }, function (d) { return d.destination; })
+        .flatMap(function (e) { return e[1].map(function (g) { return { round: e[0], date: g[1].date, destination: g[0], idps: g[1].idps }; }); });
+    }
+  });
+
+  dash.calc('commune_summary', {
+    inputs: ['commune_flows'],
+    title: 'Host communes: latest round against the previous one',
+    description: 'For each host commune: displaced people in the latest and previous rounds, the change, the main department of origin, and the share who came from another department.',
+    fn: function (rows) {
+      var latest = d3.max(rows, function (d) { return +d.round; }), prev = latest - 1;
+      var nowRow = rows.find(function (d) { return +d.round === latest; }) || {};
+      var prevRow = rows.find(function (d) { return +d.round === prev; }) || {};
+      return d3.groups(rows, function (d) { return d.pcode; }).map(function (e) {
+        var v = e[1];
+        var now = v.filter(function (d) { return +d.round === latest; });
+        var pr = v.filter(function (d) { return +d.round === prev; });
+        var n = d3.sum(now, function (d) { return +d.idps; }), p = d3.sum(pr, function (d) { return +d.idps; });
+        var top = d3.greatest(now, function (d) { return +d.idps; });
+        var other = d3.sum(now, function (d) { return d.origin !== d.department ? +d.idps : 0; });
+        return {
+          pcode: e[0], commune: v[0].commune, department: v[0].department,
+          idps_now: n, idps_prev: p, change: n - p,
+          main_origin: top ? top.origin : '', other_dept_share: n ? other / n : 0,
+          date_now: nowRow.date || null, date_prev: prevRow.date || null
+        };
+      }).sort(function (a, b) { return b.idps_now - a.idps_now; });
+    }
+  });
+
+  function cur() {
+    var r = dash.data('round_summary');
+    if (r.status !== 'ok' || !r.data || !r.data.length) return null;
+    var rows = r.data;
+    var row = rows.find(function (d) { return d.round === S.round; }) || rows[rows.length - 1];
+    return { rows: rows, row: row };
+  }
+  function sp(source, field, where, text, cls) {
+    var s = document.createElement('span');
+    s.dataset.source = source; s.dataset.field = field;
+    if (where) s.dataset.where = where;
+    s.textContent = text; if (cls) s.className = cls;
+    return s;
+  }
+  function empty(el, status) {
+    el.replaceChildren(document.createTextNode('—'));
+    if (status !== 'loading') el.classList.remove('dash-skeleton');
+  }
+  function stat(id) { return dash.data(id).status; }
+  function makeTip(el) {
+    var tip = document.createElement('div'); tip.className = 'hm-tip'; tip.hidden = true; el.append(tip);
+    return {
+      show: function (ev, title, lines) {
+        tip.replaceChildren();
+        var t = document.createElement('div'); t.className = 't'; t.textContent = title; tip.append(t);
+        lines.forEach(function (s) { var d = document.createElement('div'); d.textContent = s; tip.append(d); });
+        tip.hidden = false;
+        var r = el.getBoundingClientRect();
+        var x = ev.clientX - r.left + 12, y = ev.clientY - r.top + 12;
+        if (x + tip.offsetWidth > r.width) x = ev.clientX - r.left - tip.offsetWidth - 12;
+        if (y + tip.offsetHeight > r.height) y = Math.max(0, ev.clientY - r.top - tip.offsetHeight - 12);
+        tip.style.left = Math.max(0, x) + 'px'; tip.style.top = y + 'px';
+      },
+      hide: function () { tip.hidden = true; }
+    };
+  }
+  function loadErr(el, status, what) {
+    el.replaceChildren();
+    if (status === 'error') { var p = document.createElement('p'); p.className = 'hm-err'; p.textContent = 'Could not load the ' + what + ' data.'; el.append(p); }
+    else el.append(document.createTextNode('—'));
+  }
+
+  function paint() {
+    document.querySelectorAll('.hm-hero').forEach(function (e) { e.style.background = dash.colors[0]; });
+    document.querySelectorAll('.hm-eyebrow').forEach(function (e) { if (!e.closest('.hm-hero')) e.style.background = 'color-mix(in srgb, ' + dash.colors[1] + ' 22%, transparent)'; });
+    document.querySelectorAll('.hm-kpi').forEach(function (e) { e.style.borderTopColor = dash.colors[1]; });
+  }
+  paint();
+
+  document.querySelectorAll('#within').forEach(function (cb) {
+    cb.addEventListener('change', function () { S.within = cb.checked; dash.draw('flow'); });
+  });
+
+  // Lede
+  dash.draw('lede-total', function (el) { var c = cur(); if (!c) return empty(el, stat('round_summary')); el.replaceChildren(sp('round_summary', 'total', 'round=' + c.row.round, fmt(c.row.total))); el.classList.remove('dash-skeleton'); });
+  dash.draw('lede-date', function (el) { var c = cur(); if (!c) return empty(el, ''); el.replaceChildren(sp('round_summary', 'date', 'round=' + c.row.round, dfmt(c.row.date))); });
+  dash.draw('lede-change', function (el) {
+    var c = cur(); if (!c) return empty(el, '');
+    if (c.row.change == null) { el.textContent = 'with no earlier round to compare'; return; }
+    var w = 'round=' + c.row.round;
+    el.replaceChildren(sp('round_summary', 'change', w, sgn(c.row.change)), document.createTextNode(' ('), sp('round_summary', 'change_pct', w, spct(c.row.change_pct)), document.createTextNode(')'));
+  });
+  dash.draw('lede-other', function (el) { var c = cur(); if (!c) return empty(el, ''); el.replaceChildren(sp('round_summary', 'other_share', 'round=' + c.row.round, pct(c.row.other_share))); });
+  dash.draw('lede-ouest', function (el) { var c = cur(); if (!c) return empty(el, ''); el.replaceChildren(sp('round_summary', 'from_ouest_share', 'round=' + c.row.round, pct(c.row.from_ouest_share))); });
+
+  // Controls
+  dash.draw('round-select', function (sel) {
+    var r = dash.data('round_summary'); var rows = r.status === 'ok' ? r.data.slice().reverse() : [];
+    sel.replaceChildren.apply(sel, rows.map(function (d) { return new Option(dfmt(d.date) + ' (round ' + d.round + ')', String(d.round)); }));
+    var c = cur(); if (c) sel.value = String(c.row.round);
+    sel.onchange = function () { S.round = +sel.value; redrawAll(); };
+  });
+  dash.draw('dept-select', function (sel) {
+    var r = dash.data('commune_summary');
+    var depts = r.status === 'ok' ? Array.from(new Set(r.data.map(function (d) { return d.department; }))).sort(d3.ascending) : [];
+    sel.replaceChildren.apply(sel, [new Option('All departments', '')].concat(depts.map(function (d) { return new Option(d, d); })));
+    sel.value = S.dept;
+    sel.onchange = function () { S.dept = sel.value; redrawAll(); };
+  });
+
+  // KPIs
+  dash.draw('kpi-total', function (el) { var c = cur(); if (!c) return empty(el, stat('round_summary')); el.replaceChildren(sp('round_summary', 'total', 'round=' + c.row.round, fmt(c.row.total))); el.classList.remove('dash-skeleton'); });
+  dash.draw('kpi-total-sub', function (el) {
+    var c = cur(); if (!c) return empty(el, '');
+    if (c.row.change == null) { el.textContent = dfmt(c.row.date) + ', first round shown'; return; }
+    var w = 'round=' + c.row.round, cls = c.row.change > 0 ? 'hm-up' : (c.row.change < 0 ? 'hm-down' : '');
+    el.replaceChildren(sp('round_summary', 'change', w, sgn(c.row.change), cls), document.createTextNode(' ('), sp('round_summary', 'change_pct', w, spct(c.row.change_pct), cls), document.createTextNode(') in ' + dfmt(c.row.date) + ' vs ' + dfmt(c.row.prev_date)));
+  });
+  dash.draw('kpi-other', function (el) { var c = cur(); if (!c) return empty(el, stat('round_summary')); el.replaceChildren(sp('round_summary', 'other_dept', 'round=' + c.row.round, fmt(c.row.other_dept))); el.classList.remove('dash-skeleton'); });
+  dash.draw('kpi-other-sub', function (el) { var c = cur(); if (!c) return empty(el, ''); el.replaceChildren(sp('round_summary', 'other_share', 'round=' + c.row.round, pct(c.row.other_share)), document.createTextNode(' of all displaced people, ' + dfmt(c.row.date))); });
+  function topHost() {
+    var c = cur(), h = dash.data('dept_hosted');
+    if (!c || h.status !== 'ok') return null;
+    return d3.greatest(h.data.filter(function (d) { return d.round === c.row.round; }), function (d) { return d.idps; });
+  }
+  dash.draw('kpi-host', function (el) { var t = topHost(); if (!t) return empty(el, stat('dept_hosted')); el.replaceChildren(sp('dept_hosted', 'destination', 'round=' + t.round + '&destination=' + enc(t.destination), t.destination)); el.classList.remove('dash-skeleton'); });
+  dash.draw('kpi-host-sub', function (el) { var t = topHost(); if (!t) return empty(el, ''); el.replaceChildren(sp('dept_hosted', 'idps', 'round=' + t.round + '&destination=' + enc(t.destination), fmt(t.idps)), document.createTextNode(' displaced people living there, ' + dfmt(t.date))); });
+  dash.draw('kpi-ouest', function (el) { var c = cur(); if (!c) return empty(el, stat('round_summary')); el.replaceChildren(sp('round_summary', 'from_ouest_share', 'round=' + c.row.round, pct(c.row.from_ouest_share))); el.classList.remove('dash-skeleton'); });
+  dash.draw('kpi-ouest-sub', function (el) { var c = cur(); if (!c) return empty(el, ''); el.replaceChildren(sp('round_summary', 'from_ouest', 'round=' + c.row.round, fmt(c.row.from_ouest)), document.createTextNode(' people, the capital\u2019s department, ' + dfmt(c.row.date))); });
+
+  // Flow diagram
+  dash.draw('flow', function (el) {
+    var f = dash.data('dept_flows'), c = cur();
+    if (f.status !== 'ok' || !c) return loadErr(el, f.status, 'department');
+    el.replaceChildren();
+    var round = c.row.round;
+    var rows = f.data.filter(function (d) { return +d.round === round && +d.idps > 0; })
+      .map(function (d) { return { o: d.origin, t: d.destination, v: +d.idps, same: d.type === 'Same department' }; });
+    if (!S.within) rows = rows.filter(function (d) { return !d.same; });
+    if (!rows.length) { var p = document.createElement('p'); p.className = 'hm-err'; p.textContent = 'No moves to show for this round.'; el.append(p); return; }
+    var W = Math.max(320, el.clientWidth), H = 400, gap = 6, minSlot = 16, barW = 10;
+    var byDesc = function (a, b) { return b[1] - a[1]; };
+    var L = d3.rollups(rows, function (v) { return d3.sum(v, function (d) { return d.v; }); }, function (d) { return d.o; }).sort(byDesc);
+    var R = d3.rollups(rows, function (v) { return d3.sum(v, function (d) { return d.v; }); }, function (d) { return d.t; }).sort(byDesc);
+    var total = d3.sum(rows, function (d) { return d.v; });
+    function scaleFor(nodes) {
+      var k = (H - gap * (nodes.length - 1)) / total;
+      for (var it = 0; it < 8; it++) {
+        var small = nodes.filter(function (n) { return n[1] * k < minSlot; });
+        var big = d3.sum(nodes.filter(function (n) { return n[1] * k >= minSlot; }), function (n) { return n[1]; });
+        k = Math.max(0.000001, (H - gap * (nodes.length - 1) - small.length * minSlot) / Math.max(big, 1));
+      }
+      return k;
+    }
+    var k = Math.min(scaleFor(L), scaleFor(R));
+    function place(nodes) {
+      var y = 0, m = new Map();
+      nodes.forEach(function (e) { var h = Math.max(e[1] * k, 1.5), slot = Math.max(h, minSlot); m.set(e[0], { n: e[0], v: e[1], y: y, h: h, off: 0 }); y += slot + gap; });
+      return { m: m, height: y - gap };
+    }
+    var PL = place(L), PR = place(R);
+    var height = Math.max(PL.height, PR.height) + 8;
+    var svg = d3.select(el).append('svg').attr('height', height).attr('role', 'img')
+      .attr('aria-label', 'Flow diagram of displaced people from their department of origin to the department where they live now, ' + dfmt(c.row.date));
+    function lab(n, v) { return n + '  ' + sfmt(v); }
+    var meas = svg.append('g'), wl = 0, wr = 0;
+    L.forEach(function (e) { wl = Math.max(wl, meas.append('text').text(lab(e[0], e[1])).node().getComputedTextLength()); });
+    R.forEach(function (e) { wr = Math.max(wr, meas.append('text').text(lab(e[0], e[1])).node().getComputedTextLength()); });
+    meas.remove();
+    var x0 = wl + 8, x1 = W - wr - 8 - barW;
+    var oi = new Map(L.map(function (d, i) { return [d[0], i]; })), ti = new Map(R.map(function (d, i) { return [d[0], i]; }));
+    var links = rows.map(function (d) { return Object.assign({ w: d.v * k }, d); });
+    links.slice().sort(function (a, b) { return oi.get(a.o) - oi.get(b.o) || ti.get(a.t) - ti.get(b.t); })
+      .forEach(function (l) { var n = PL.m.get(l.o); l.y0 = n.y + n.off + 4; n.off += l.w; });
+    links.slice().sort(function (a, b) { return ti.get(a.t) - ti.get(b.t) || oi.get(a.o) - oi.get(b.o); })
+      .forEach(function (l) { var n = PR.m.get(l.t); l.y1 = n.y + n.off + 4; n.off += l.w; });
+    var xa = x0 + barW, xb = x1, xm = (xa + xb) / 2;
+    function path(l) {
+      var w = Math.max(l.w, 0.8);
+      return 'M' + xa + ',' + l.y0 + 'C' + xm + ',' + l.y0 + ' ' + xm + ',' + l.y1 + ' ' + xb + ',' + l.y1 +
+        'L' + xb + ',' + (l.y1 + w) + 'C' + xm + ',' + (l.y1 + w) + ' ' + xm + ',' + (l.y0 + w) + ' ' + xa + ',' + (l.y0 + w) + 'Z';
+    }
+    var tip = makeTip(el);
+    function op(l) { return S.dept && l.t !== S.dept ? 0.12 : 0.5; }
+    svg.append('g').selectAll('path').data(links).join('path')
+      .attr('d', path).style('fill', function (l) { return color(l.o); }).style('fill-opacity', op)
+      .on('mousemove', function (ev, l) { tip.show(ev, l.o + ' \u2192 ' + l.t, [fmt(l.v) + ' people', pct(l.v / total) + ' of the people shown']); })
+      .on('mouseenter', function () { d3.select(this).style('fill-opacity', 0.85); })
+      .on('mouseleave', function (ev, l) { d3.select(this).style('fill-opacity', op(l)); tip.hide(); });
+    var g = svg.append('g');
+    PL.m.forEach(function (n) {
+      g.append('rect').attr('x', x0).attr('y', n.y + 4).attr('width', barW).attr('height', n.h).style('fill', color(n.n));
+      g.append('text').attr('x', x0 - 6).attr('y', n.y + 4 + n.h / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(lab(n.n, n.v))
+        .on('mousemove', function (ev) { tip.show(ev, 'Fled from ' + n.n, [fmt(n.v) + ' people']); }).on('mouseleave', tip.hide);
+    });
+    PR.m.forEach(function (n) {
+      var r = g.append('rect').attr('x', x1).attr('y', n.y + 4).attr('width', barW).attr('height', n.h).style('fill', color(n.n)).style('cursor', 'pointer');
+      var t = g.append('text').attr('x', x1 + barW + 6).attr('y', n.y + 4 + n.h / 2).attr('dy', '0.35em').style('cursor', 'pointer')
+        .style('font-weight', S.dept === n.n ? '600' : null).style('text-decoration', S.dept === n.n ? 'underline' : null).text(lab(n.n, n.v));
+      [r, t].forEach(function (s) {
+        s.on('click', function () { S.dept = S.dept === n.n ? '' : n.n; redrawAll(); })
+          .on('mousemove', function (ev) { tip.show(ev, 'Living in ' + n.n, [fmt(n.v) + ' people', 'Click to filter the communes']); })
+          .on('mouseleave', tip.hide);
+      });
+    });
+  });
+
+  // Trend legend
+  function trendDepts() {
+    var h = dash.data('dept_hosted'); if (h.status !== 'ok') return [];
+    var last = d3.max(h.data, function (d) { return d.round; });
+    return h.data.filter(function (d) { return d.round === last; }).sort(function (a, b) { return b.idps - a.idps; }).map(function (d) { return d.destination; });
+  }
+  dash.draw('trend-legend', function (el) {
+    var names = trendDepts(); el.replaceChildren();
+    names.forEach(function (n) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.setAttribute('aria-pressed', S.dept === n ? 'true' : 'false');
+      var i = document.createElement('i'); i.style.background = color(n);
+      b.append(i, document.createTextNode(n));
+      b.addEventListener('click', function () { S.dept = S.dept === n ? '' : n; redrawAll(); });
+      b.addEventListener('mouseenter', function () { S.hl = n; dash.draw('trend'); });
+      b.addEventListener('mouseleave', function () { S.hl = null; dash.draw('trend'); });
+      b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { S.hl = n; dash.draw('trend'); } });
+      b.addEventListener('blur', function () { S.hl = null; dash.draw('trend'); });
+      el.append(b);
+    });
+  });
+
+  // Trend chart
+  dash.draw('trend', function (el) {
+    var h = dash.data('dept_hosted');
+    if (h.status !== 'ok') return loadErr(el, h.status, 'department');
+    el.replaceChildren();
+    var rows = h.data.map(function (r) { return Object.assign({ dt: toDate(r.date) }, r); });
+    var W = Math.max(320, el.clientWidth), H = 340, m = { t: 10, r: 16, b: 28, l: 40 };
+    var series = d3.groups(rows, function (r) { return r.destination; })
+      .map(function (e) { return { n: e[0], v: e[1].sort(function (a, b) { return a.dt - b.dt; }) }; });
+    var y = d3.scaleLinear().domain([0, d3.max(rows, function (r) { return r.idps; })]).nice().range([H - m.b, m.t]);
+    var svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Line chart of displaced people hosted in each department at each survey round');
+    var ya = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(sfmt));
+    var yw = d3.max(ya.selectAll('text').nodes(), function (n) { return n.getComputedTextLength(); }) || 28;
+    m.l = yw + 14; ya.attr('transform', 'translate(' + m.l + ',0)');
+    var x = d3.scaleUtc().domain(d3.extent(rows, function (r) { return r.dt; })).range([m.l, W - m.r - 24]);
+    svg.insert('g', ':first-child').attr('class', 'grid').attr('transform', 'translate(' + m.l + ',0)')
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.r - m.l)).tickFormat(''))
+      .call(function (gg) { gg.select('.domain').remove(); });
+    svg.append('g').attr('class', 'axis').attr('transform', 'translate(0,' + (H - m.b) + ')')
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l) / 95))).tickFormat(d3.utcFormat('%b %Y')));
+    var c = cur();
+    if (c) {
+      var xd = x(toDate(c.row.date));
+      svg.append('line').attr('x1', xd).attr('x2', xd).attr('y1', m.t).attr('y2', H - m.b)
+        .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '3 3');
+    }
+    var focus = S.hl || S.dept;
+    var line = d3.line().x(function (r) { return x(r.dt); }).y(function (r) { return y(r.idps); });
+    svg.append('g').selectAll('path').data(series).join('path').attr('d', function (s) { return line(s.v); })
+      .style('fill', 'none').style('stroke', function (s) { return color(s.n); })
+      .style('stroke-width', function (s) { return focus === s.n ? 3 : 1.75; })
+      .style('opacity', function (s) { return !focus || focus === s.n ? 1 : 0.2; });
+    svg.append('g').selectAll('circle').data(rows).join('circle').attr('cx', function (r) { return x(r.dt); }).attr('cy', function (r) { return y(r.idps); })
+      .attr('r', 2.5).style('fill', function (r) { return color(r.destination); })
+      .style('opacity', function (r) { return !focus || focus === r.destination ? 1 : 0.2; });
+    var dates = Array.from(new Set(rows.map(function (r) { return +r.dt; }))).sort(function (a, b) { return a - b; });
+    var tip = makeTip(el);
+    var guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').style('display', 'none');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', Math.max(0, W - m.r - m.l)).attr('height', H - m.b - m.t).style('fill', 'transparent')
+      .on('mousemove', function (ev) {
+        var mx = d3.pointer(ev)[0], t = +x.invert(mx);
+        var dd = dates.reduce(function (a, b) { return Math.abs(b - t) < Math.abs(a - t) ? b : a; });
+        guide.attr('x1', x(dd)).attr('x2', x(dd)).style('display', null);
+        var list = rows.filter(function (r) { return +r.dt === dd; }).sort(function (a, b) { return b.idps - a.idps; });
+        tip.show(ev, d3.utcFormat('%B %Y')(new Date(dd)) + ' (round ' + list[0].round + ')', list.map(function (r) { return r.destination + ': ' + fmt(r.idps); }));
+      })
+      .on('mouseleave', function () { guide.style('display', 'none'); tip.hide(); });
+  });
+
+  // Commune section
+  dash.draw('commune-scope', function (el) { el.textContent = S.dept ? S.dept + ' department' : 'All departments'; });
+  dash.draw('commune-date', function (el) {
+    var s = dash.data('commune_summary');
+    if (s.status !== 'ok' || !s.data.length) return empty(el, '');
+    var d = s.data[0];
+    el.replaceChildren(sp('commune_summary', 'date_now', 'pcode=' + enc(d.pcode), dfmt(d.date_now)), document.createTextNode(', compared with ' + dfmt(d.date_prev)));
+  });
+  function communeParts() {
+    var f = dash.data('commune_flows'), s = dash.data('commune_summary');
+    if (f.status !== 'ok' || s.status !== 'ok') return null;
+    var latest = d3.max(f.data, function (d) { return +d.round; });
+    var top = s.data.filter(function (d) { return (!S.dept || d.department === S.dept) && d.idps_now > 0; }).slice(0, 15);
+    var ids = new Set(top.map(function (d) { return d.pcode; }));
+    var parts = f.data.filter(function (d) { return +d.round === latest && ids.has(d.pcode) && +d.idps > 0; });
+    var origins = Array.from(new Set(parts.map(function (d) { return d.origin; }))).sort(function (a, b) { return rank(a) - rank(b) || d3.ascending(a, b); });
+    return { top: top, parts: parts, origins: origins, latest: latest };
+  }
+  dash.draw('commune-legend', function (el) {
+    var cp = communeParts(); el.replaceChildren();
+    if (!cp) return;
+    cp.origins.forEach(function (o) {
+      var s = document.createElement('span'); var i = document.createElement('i'); i.style.background = color(o);
+      s.append(i, document.createTextNode('From ' + o)); el.append(s);
+    });
+  });
+  dash.draw('commune-bars', function (el) {
+    var cp = communeParts();
+    if (!cp) return loadErr(el, stat('commune_flows') === 'error' || stat('commune_summary') === 'error' ? 'error' : 'loading', 'commune');
+    el.replaceChildren();
+    if (!cp.top.length) { var p = document.createElement('p'); p.className = 'hm-err'; p.textContent = 'No displaced people recorded here in the latest round.'; el.append(p); return; }
+    var W = Math.max(300, el.clientWidth), barH = 18, gap = 7, H = cp.top.length * (barH + gap);
+    var svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Bar chart of the communes hosting the most displaced people, split by department of origin');
+    var meas = svg.append('g'), ml = 0, mr = 0;
+    cp.top.forEach(function (d) {
+      ml = Math.max(ml, meas.append('text').text(d.commune).node().getComputedTextLength());
+      mr = Math.max(mr, meas.append('text').text(fmt(d.idps_now)).node().getComputedTextLength());
+    });
+    meas.remove(); ml += 10; mr += 10;
+    var x = d3.scaleLinear().domain([0, d3.max(cp.top, function (d) { return d.idps_now; })]).range([0, Math.max(40, W - ml - mr)]);
+    var tip = makeTip(el);
+    cp.top.forEach(function (d, i) {
+      var y0 = i * (barH + gap), acc = 0;
+      var g = svg.append('g').attr('transform', 'translate(0,' + y0 + ')');
+      g.append('text').attr('x', ml - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(d.commune);
+      cp.parts.filter(function (p) { return p.pcode === d.pcode; })
+        .sort(function (a, b) { return cp.origins.indexOf(a.origin) - cp.origins.indexOf(b.origin); })
+        .forEach(function (p) {
+          var w = x(+p.idps);
+          g.append('rect').attr('x', ml + acc).attr('y', 0).attr('width', Math.max(w, 1)).attr('height', barH).style('fill', color(p.origin))
+            .on('mousemove', function (ev) { tip.show(ev, d.commune + ' (' + d.department + ')', ['From ' + p.origin + ': ' + fmt(+p.idps), 'All displaced here: ' + fmt(d.idps_now)]); })
+            .on('mouseleave', tip.hide);
+          acc += w;
+        });
+      g.append('text').attr('x', ml + acc + 6).attr('y', barH / 2).attr('dy', '0.35em')
+        .attr('data-source', 'commune_summary').attr('data-field', 'idps_now').attr('data-where', 'pcode=' + enc(d.pcode))
+        .style('font-variant-numeric', 'tabular-nums').text(fmt(d.idps_now));
+    });
+  });
+  dash.draw('commune-rows', function (tb) {
+    var s = dash.data('commune_summary');
+    tb.replaceChildren();
+    if (s.status !== 'ok') {
+      if (s.status === 'error') { var tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 7; td.className = 'hm-err'; td.textContent = 'Could not load the commune data.'; tr.append(td); tb.append(tr); }
+      return;
+    }
+    s.data.filter(function (d) { return !S.dept || d.department === S.dept; }).forEach(function (d) {
+      var tr = document.createElement('tr'); tr.dataset.key = d.pcode;
+      [d.commune, d.department, fmt(d.idps_now), fmt(d.idps_prev), sgn(d.change), d.main_origin, pct(d.other_dept_share)].forEach(function (v) {
+        var td = document.createElement('td'); td.textContent = v; tr.append(td);
+      });
+      tb.append(tr);
+    });
+  });
+})();
+</script>
+
+</div>
+<script>window.__dashRunAll();</script>
+</body>
+</html>
